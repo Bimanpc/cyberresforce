@@ -1,0 +1,401 @@
+
+<!DOCTYPE html>
+<html lang="grc">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Ἀρχαῖος PDF Κρυπτογράφος</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Georgia, serif;
+    background: #17130e;
+    color: #f5dfad;
+}
+
+header {
+    background: linear-gradient(135deg,#382613,#80602e);
+    text-align: center;
+    padding: 30px 15px;
+    border-bottom: 3px solid #d5ad62;
+}
+
+header h1 {
+    font-size: 30px;
+    margin: 0;
+}
+
+header p {
+    color: #e7d2a4;
+}
+
+.container {
+    max-width: 760px;
+    margin: 35px auto;
+    padding: 25px;
+    background: #292016;
+    border: 2px solid #a77c3e;
+    border-radius: 12px;
+    box-shadow: 0 0 25px #000;
+}
+
+h2 {
+    text-align: center;
+    color: #e8bd70;
+}
+
+label {
+    display: block;
+    margin-top: 20px;
+    margin-bottom: 8px;
+}
+
+input[type=file],
+input[type=password] {
+    width: 100%;
+    padding: 13px;
+    background: #100e0b;
+    color: white;
+    border: 1px solid #9c753d;
+    border-radius: 6px;
+}
+
+.buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 25px;
+    flex-wrap: wrap;
+}
+
+button {
+    flex: 1;
+    min-width: 150px;
+    padding: 14px;
+    border: none;
+    border-radius: 6px;
+    background: #bd9149;
+    color: #17100a;
+    font-weight: bold;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #f1cd83;
+}
+
+#status {
+    margin-top: 20px;
+    padding: 14px;
+    background: #17130e;
+    border-left: 4px solid #bd9149;
+    overflow-wrap: anywhere;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #a9936c;
+}
+
+.small {
+    font-size: 13px;
+    color: #c8b38d;
+    line-height: 1.7;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🏛 Ἀρχαῖος PDF Κρυπτογράφος</h1>
+    <p>Κρυπτογράφησις καὶ ἀποκρυπτογράφησις ἐγγράφων</p>
+    <p>Advanced AES-256-GCM PDF Security</p>
+</header>
+
+<div class="container">
+
+    <h2>📜 Κρυπτογραφικὸν Ἐργαστήριον</h2>
+
+    <label>1. Ἐπίλεξον PDF ἢ AES ἀρχεῖον</label>
+
+    <input type="file" id="file"
+           accept=".pdf,.aes">
+
+    <label>2. Κωδικὸς προσβάσεως</label>
+
+    <input type="password" id="password"
+           placeholder="Εἰσάγαγε ἰσχυρὸν κωδικόν">
+
+    <div class="buttons">
+
+        <button onclick="encryptPDF()">
+            🔐 Κρυπτογράφησις
+        </button>
+
+        <button onclick="decryptPDF()">
+            🔓 Ἀποκρυπτογράφησις
+        </button>
+
+    </div>
+
+    <div id="status">
+        Ἕτοιμον πρὸς ἐργασίαν...
+    </div>
+
+    <p class="small">
+        AES-256-GCM · PBKDF2 · SHA-256<br>
+        Ὁ κωδικὸς δὲν ἀποστέλλεται εἰς διακομιστήν.
+        Ἡ κρυπτογράφησις γίνεται τοπικῶς
+        ἐν τῷ περιηγητῇ.
+    </p>
+
+</div>
+
+<footer>
+    Ἀρχαῖα Ἑλληνικὴ Τεχνολογία<br>
+    VPSAIDEV DIGITAL WORKS © 2026
+</footer>
+
+<script>
+
+const ITERATIONS = 310000;
+
+function status(message) {
+    document.getElementById("status").textContent = message;
+}
+
+function getPassword() {
+    const password =
+        document.getElementById("password").value;
+
+    if (password.length < 12) {
+        throw new Error(
+            "Ὁ κωδικὸς πρέπει νὰ περιέχει τουλάχιστον 12 χαρακτῆρας."
+        );
+    }
+
+    return password;
+}
+
+async function deriveKey(password, salt) {
+
+    const encoder = new TextEncoder();
+
+    const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+    );
+
+    return crypto.subtle.deriveKey(
+        {
+            name: "PBKDF2",
+            salt: salt,
+            iterations: ITERATIONS,
+            hash: "SHA-256"
+        },
+        keyMaterial,
+        {
+            name: "AES-GCM",
+            length: 256
+        },
+        false,
+        ["encrypt", "decrypt"]
+    );
+}
+
+function download(data, filename, type) {
+
+    const blob = new Blob([data], {type});
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = filename;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function encryptPDF() {
+
+    try {
+
+        const file =
+            document.getElementById("file").files[0];
+
+        const password = getPassword();
+
+        if (!file || !file.name.toLowerCase().endsWith(".pdf")) {
+            throw new Error("Ἐπίλεξον ἕν ἔγκυρον PDF ἀρχεῖον.");
+        }
+
+        status("Κρυπτογράφησις ἐν προόδῳ...");
+
+        const data = await file.arrayBuffer();
+
+        const salt = crypto.getRandomValues(
+            new Uint8Array(16)
+        );
+
+        const iv = crypto.getRandomValues(
+            new Uint8Array(12)
+        );
+
+        const key = await deriveKey(password, salt);
+
+        const encrypted = await crypto.subtle.encrypt(
+            {
+                name: "AES-GCM",
+                iv: iv
+            },
+            key,
+            data
+        );
+
+        /*
+          File format:
+          8 bytes magic
+          16 bytes salt
+          12 bytes IV
+          4 bytes PBKDF2 iterations
+          encrypted PDF data
+        */
+
+        const magic = new TextEncoder().encode("VPSAES01");
+
+        const iterations = new Uint8Array(4);
+
+        new DataView(iterations.buffer)
+            .setUint32(0, ITERATIONS, false);
+
+        const result = new Uint8Array(
+            magic.length +
+            salt.length +
+            iv.length +
+            iterations.length +
+            encrypted.byteLength
+        );
+
+        let offset = 0;
+
+        for (const part of [
+            magic, salt, iv, iterations,
+            new Uint8Array(encrypted)
+        ]) {
+            result.set(part, offset);
+            offset += part.length;
+        }
+
+        download(
+            result,
+            file.name + ".aes",
+            "application/octet-stream"
+        );
+
+        status("✓ Ἡ κρυπτογράφησις ἐπετεύχθη!");
+
+    } catch (error) {
+
+        status("Σφάλμα: " + error.message);
+
+    }
+}
+
+async function decryptPDF() {
+
+    try {
+
+        const file =
+            document.getElementById("file").files[0];
+
+        const password = getPassword();
+
+        if (!file || !file.name.toLowerCase().endsWith(".aes")) {
+            throw new Error("Ἐπίλεξον ἕν AES ἀρχεῖον.");
+        }
+
+        status("Ἀποκρυπτογράφησις ἐν προόδῳ...");
+
+        const data = new Uint8Array(
+            await file.arrayBuffer()
+        );
+
+        if (data.length < 57) {
+            throw new Error("Μὴ ἔγκυρον AES ἀρχεῖον.");
+        }
+
+        const magic = new TextDecoder().decode(
+            data.slice(0, 8)
+        );
+
+        if (magic !== "VPSAES01") {
+            throw new Error("Ἄγνωστος τύπος ἀρχείου.");
+        }
+
+        const salt = data.slice(8, 24);
+
+        const iv = data.slice(24, 36);
+
+        const iterations = new DataView(
+            data.buffer,
+            data.byteOffset + 36,
+            4
+        ).getUint32(0, false);
+
+        if (iterations !== ITERATIONS) {
+            throw new Error("Μὴ ὑποστηριζόμενη παράμετρος PBKDF2.");
+        }
+
+        const encrypted = data.slice(40);
+
+        const key = await deriveKey(password, salt);
+
+        const decrypted = await crypto.subtle.decrypt(
+            {
+                name: "AES-GCM",
+                iv: iv
+            },
+            key,
+            encrypted
+        );
+
+        const originalName = file.name.replace(/\.aes$/i, "");
+
+        download(
+            decrypted,
+            originalName,
+            "application/pdf"
+        );
+
+        status("✓ Ἡ ἀποκρυπτογράφησις ἐπετεύχθη!");
+
+    } catch (error) {
+
+        status(
+            "Σφάλμα: Ἀδύνατος ἡ ἀποκρυπτογράφησις. " +
+            "Ἔλεγξον τὸν κωδικὸν καὶ τὸ ἀρχεῖον."
+        );
+
+    }
+}
+
+</script>
+
+</body>
+</html>
